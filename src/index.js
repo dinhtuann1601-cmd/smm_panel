@@ -68,10 +68,6 @@ export default {
     try {
       const url = new URL(request.url);
       const { pathname } = url;
-  async fetch(request, env) {
-    try {
-      const url = new URL(request.url);
-      const { pathname } = url;
 
       if (pathname === '/api/health') return json({ ok: true });
 
