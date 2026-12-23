@@ -47,3 +47,14 @@ INSERT OR IGNORE INTO services (provider_service_id, name, category, rate, min_q
 VALUES
   ('101', 'TikTok Views - Nhanh', 'TikTok', 15, 100, 1000000, 1),
   ('102', 'Instagram Likes - Chất lượng', 'Instagram', 45, 50, 100000, 1);
+INSERT OR IGNORE INTO services (provider_service_id, name, category, rate, min_qty, max_qty, is_active) VALUES
+('201', 'Like bài viết VN', 'Facebook', 25, 50, 50000, 1),
+('202', 'Follow trang cá nhân', 'Facebook', 45, 100, 100000, 1),
+('203', 'VIP Like tháng (30 ngày)', 'Facebook Vip', 350, 1, 10, 1),
+('301', 'Tim video TikTok', 'TikTok', 12, 100, 1000000, 1),
+('302', 'Follow kênh TikTok', 'TikTok', 55, 100, 500000, 1),
+('401', 'Like ảnh Instagram', 'Instagram', 18, 50, 200000, 1),
+('501', 'View YouTube retention', 'Youtube', 40, 500, 1000000, 1),
+('601', 'Member nhóm Telegram', 'Telegram', 60, 100, 100000, 1),
+('701', 'Follow Shopee', 'Shopee', 30, 100, 50000, 1),
+('801', 'Đánh giá Map / Traffic', 'Google', 120, 10, 10000, 1);
