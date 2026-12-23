@@ -65,9 +65,9 @@ async function isAdminAuthorized(request, env) {
 
 export default {
   async fetch(request, env, ctx) {
-    // ...
-  },
-};
+    try {
+      const url = new URL(request.url);
+      const { pathname } = url;
   async fetch(request, env) {
     try {
       const url = new URL(request.url);
