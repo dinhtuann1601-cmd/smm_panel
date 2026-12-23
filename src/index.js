@@ -62,7 +62,23 @@ async function isAdminAuthorized(request, env) {
   const row = await env.DB.prepare('SELECT token FROM admin_sessions WHERE token = ? AND expires_at > ?').bind(cookieToken, now).first();
   return Boolean(row);
 }
+async function refundOnce(env, orderRow, reason = 'Provider error') {
+  const upd = await env.DB.prepare(
+    `UPDATE orders SET status = 'refunded', refunded = 1, provider_error = ?, updated_at = datetime('now')
+     WHERE id = ? AND refunded = 0`
+  ).bind(String(reason).slice(0, 250), orderRow.id).run();
 
+  if ((upd.meta?.changes || 0) > 0) {
+    await env.DB.prepare(
+      'UPDATE users SET balance = balance + ? WHERE id = ?'
+    ).bind(orderRow.charge, orderRow.user_id).run();
+
+    await env.DB.prepare(
+      `INSERT INTO balance_logs (user_id, amount, type, note, created_at)
+       VALUES (?, ?, 'refund', ?, datetime('now'))`
+    ).bind(orderRow.user_id, orderRow.charge, `Hoàn tiền đơn #${orderRow.id}: ${reason}`).run();
+  }
+}
 export default {
   async fetch(request, env, ctx) {
     try {
@@ -321,18 +337,7 @@ async function callBaostar(env, params) {
   return data;
 }
 
-async function refundOnce(env, orderRow, reason) {
-  const upd = await env.DB.prepare(
-    `UPDATE orders SET status = 'refunded', refunded = 1, updated_at = datetime('now')
-     WHERE id = ? AND refunded = 0`
-  ).bind(orderRow.id).run();
-  if ((upd.meta?.changes || 0) > 0) {
-    await env.DB.prepare('UPDATE users SET balance = balance + ? WHERE id = ?')
-      .bind(orderRow.charge, orderRow.user_id).run();
-    await env.DB.prepare('INSERT INTO balance_logs (user_id, delta, reason) VALUES (?, ?, ?)')
-      .bind(orderRow.user_id, orderRow.charge, reason).run();
-  }
-}
+
 if (pathname === '/api/notice' && request.method === 'GET') {
   const row = await env.DB.prepare(
     'SELECT title, content, enabled, updated_at FROM site_notice WHERE id = 1'
@@ -402,18 +407,18 @@ const cfg = await env.DB.prepare(
 ).first();
 const discountPct = Math.min(90, Math.max(0, Number(cfg?.discount_pct || 0)));
 
-const rows = await env.DB.prepare(
+const serviceRows = await env.DB.prepare(
   'SELECT * FROM services WHERE is_active = 1 ORDER BY id ASC'
 ).all();
 
-const services = (rows.results || []).map((s) => ({
+const services = (serviceRows.results || []).mapl((s) => ({
   ...s,
   base_rate: Number(s.rate),
   rate: Math.max(1, Math.round(Number(s.rate) * (1 - discountPct / 100))),
 }));
 
 return json({ services, discount_pct: discountPct });
-const rows = await env.DB.prepare(
+const orderRows = await env.DB.prepare(
   `SELECT o.id, o.service_id, s.name AS service_name, o.link, o.quantity,
           o.charge, o.status, o.provider_order_id, o.created_at
    FROM orders o
@@ -422,4 +427,4 @@ const rows = await env.DB.prepare(
    ORDER BY o.id DESC LIMIT 200`
 ).bind(user.id).all();
 
-return json({ orders: rows.results || [] });
+return json({ orders: orderRows.results || [] });
