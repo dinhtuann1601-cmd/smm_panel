@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMM Panel</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; background: #0f172a; color: #e2e8f0; }
+    .card { background: #1e293b; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    input, select, button { width: 100%; padding: 10px; margin-top: 8px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; box-sizing: border-box; }
+    button { background: #2563eb; border: none; font-weight: 600; cursor: pointer; }
+    .row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #334155; font-size: 14px; }
+    .msg { margin-top: 10px; font-size: 14px; color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>SMM Panel</h2>
+    <div id="userInfo">Đang tải số dư...</div>
+  </div>
+
+  <div class="card">
+    <h3>Đặt đơn</h3>
+    <form id="orderForm">
+      <select id="serviceSelect"></select>
+      <input id="linkInput" type="url" placeholder="Link bài viết / kênh" required />
+      <input id="qtyInput" type="number" placeholder="Số lượng" min="1" required />
+      <button type="submit">Tạo đơn</button>
+    </form>
+    <div id="orderMsg" class="msg"></div>
+  </div>
+
+  <div class="card">
+    <h3>Nạp tiền PayOS</h3>
+    <form id="depositForm">
+      <input id="amountInput" type="number" placeholder="Số tiền (tối thiểu 10000)" min="10000" step="1000" required />
+      <button type="submit">Tạo link thanh toán</button>
+    </form>
+    <div id="depositMsg" class="msg"></div>
+  </div>
+
+  <div class="card">
+    <h3>Đơn hàng gần đây</h3>
+    <div id="ordersList">Đang tải...</div>
+  </div>
+
+  <script>
+    async function loadAll() {
+      const [uRes, sRes, oRes] = await Promise.all([
+        fetch('/api/user').then(r => r.json()),
+        fetch('/api/services').then(r => r.json()),
+        fetch('/api/orders').then(r => r.json())
+      ]);
+
+      if (uRes.user) {
+        document.getElementById('userInfo').textContent =
+          `${uRes.user.email} — Số dư: ${Number(uRes.user.balance).toLocaleString('vi-VN')}đ`;
+      }
+
+      const sel = document.getElementById('serviceSelect');
+      sel.innerHTML = (sRes.services || []).map(s =>
+        `<option value="${s.id}">${s.category} - ${s.name} (${s.rate}đ/1k)</option>`
+      ).join('');
+
+      const list = document.getElementById('ordersList');
+      list.innerHTML = (oRes.orders || []).map(o =>
+        `<div class="row"><span>#${o.id} ${o.service_name || ''} (${o.quantity})</span><span>${o.status}</span></div>`
+      ).join('') || 'Chưa có đơn hàng.';
+    }
+
+    document.getElementById('orderForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          service_id: Number(document.getElementById('serviceSelect').value),
+          link: document.getElementById('linkInput').value,
+          quantity: Number(document.getElementById('qtyInput').value)
+        })
+      });
+      const data = await res.json();
+      document.getElementById('orderMsg').textContent = res.ok
+        ? `Tạo đơn #${data.order_id} thành công (${data.charge}đ)`
+        : (data.error || 'Lỗi tạo đơn');
+      loadAll();
+    });
+
+    document.getElementById('depositForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/deposits/payos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: Number(document.getElementById('amountInput').value) })
+      });
+      const data = await res.json();
+      const el = document.getElementById('depositMsg');
+      if (res.ok && data.checkoutUrl) {
+        el.innerHTML = `<a href="${data.checkoutUrl}" target="_blank" style="color:#38bdf8">Mở trang thanh toán PayOS</a>`;
+      } else {
+        el.textContent = data.error || 'Lỗi tạo giao dịch';
+      }
+    });
+
+    loadAll();
+  </script>
+</body>
+</html>
