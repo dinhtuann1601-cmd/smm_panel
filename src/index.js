@@ -333,3 +333,93 @@ async function refundOnce(env, orderRow, reason) {
       .bind(orderRow.user_id, orderRow.charge, reason).run();
   }
 }
+if (pathname === '/api/notice' && request.method === 'GET') {
+  const row = await env.DB.prepare(
+    'SELECT title, content, enabled, updated_at FROM site_notice WHERE id = 1'
+  ).first();
+
+  return json({
+    notice: row || { title: 'Thông báo hệ thống', content: '', enabled: 0 },
+  });
+}
+if (pathname === '/api/admin/notice' && request.method === 'POST') {
+  const body = await request.json().catch(() => null);
+  const title = String(body?.title || 'Thông báo hệ thống').trim().slice(0, 120);
+  const content = String(body?.content || '').trim().slice(0, 2000);
+  const enabled = body?.enabled ? 1 : 0;
+
+  await env.DB.prepare(
+    `INSERT INTO site_notice (id, title, content, enabled, updated_at)
+     VALUES (1, ?, ?, ?, datetime('now'))
+     ON CONFLICT(id) DO UPDATE SET
+       title = excluded.title,
+       content = excluded.content,
+       enabled = excluded.enabled,
+       updated_at = datetime('now')`
+  ).bind(title, content, enabled).run();
+
+  return json({ ok: true });
+}
+if (pathname === '/api/admin/discount' && request.method === 'GET') {
+  const row = await env.DB.prepare(
+    'SELECT discount_pct, updated_at FROM site_config WHERE id = 1'
+  ).first();
+
+  return json({ discount_pct: Number(row?.discount_pct || 0) });
+}
+
+if (pathname === '/api/admin/discount' && request.method === 'POST') {
+  const body = await request.json().catch(() => null);
+  const raw = Number(body?.discount_pct ?? 0);
+  const discountPct = Number.isFinite(raw) ? Math.min(90, Math.max(0, raw)) : 0;
+
+  await env.DB.prepare(
+    `INSERT INTO site_config (id, discount_pct, updated_at)
+     VALUES (1, ?, datetime('now'))
+     ON CONFLICT(id) DO UPDATE SET
+       discount_pct = excluded.discount_pct,
+       updated_at = datetime('now')`
+  ).bind(discountPct).run();
+
+  return json({ ok: true, discount_pct: discountPct });
+}
+if (pathname === '/api/support' && request.method === 'POST') {
+  if (!user) return json({ error: 'Chưa đăng nhập' }, 401);
+
+  const body = await request.json().catch(() => null);
+  const refCode = String(body?.ref || '').trim().slice(0, 100);
+  const message = String(body?.message || '').trim().slice(0, 2000);
+  if (!message) return json({ error: 'Thiếu nội dung hỗ trợ' }, 400);
+
+  await env.DB.prepare(
+    'INSERT INTO support_tickets (user_id, ref_code, message) VALUES (?, ?, ?)'
+  ).bind(user.id, refCode, message).run();
+
+  return json({ ok: true });
+}
+const cfg = await env.DB.prepare(
+  'SELECT discount_pct FROM site_config WHERE id = 1'
+).first();
+const discountPct = Math.min(90, Math.max(0, Number(cfg?.discount_pct || 0)));
+
+const rows = await env.DB.prepare(
+  'SELECT * FROM services WHERE is_active = 1 ORDER BY id ASC'
+).all();
+
+const services = (rows.results || []).map((s) => ({
+  ...s,
+  base_rate: Number(s.rate),
+  rate: Math.max(1, Math.round(Number(s.rate) * (1 - discountPct / 100))),
+}));
+
+return json({ services, discount_pct: discountPct });
+const rows = await env.DB.prepare(
+  `SELECT o.id, o.service_id, s.name AS service_name, o.link, o.quantity,
+          o.charge, o.status, o.provider_order_id, o.created_at
+   FROM orders o
+   LEFT JOIN services s ON s.id = o.service_id
+   WHERE o.user_id = ?
+   ORDER BY o.id DESC LIMIT 200`
+).bind(user.id).all();
+
+return json({ orders: rows.results || [] });
