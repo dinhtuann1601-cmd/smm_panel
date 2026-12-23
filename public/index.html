@@ -1,1 +1,274 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMM Panel</title>
+  <style>
+    :root {
+      --bg: #0b1120; --panel: #111827; --card: #162033; --text: #e5e7eb; --muted: #94a3b8;
+      --border: #24324d; --accent: #2563eb; --accent-2: #0ea5e9; --ok: #10b981;
+    }
+    [data-theme="light"] {
+      --bg: #f1f5f9; --panel: #0f172a; --card: #ffffff; --text: #0f172a; --muted: #64748b;
+      --border: #cbd5e1; --accent: #2563eb; --accent-2: #0284c7; --ok: #059669;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+    .sidebar { width: 250px; background: var(--panel); color: #cbd5e1; padding: 14px 10px; position: fixed; inset: 0 auto 0 0; overflow-y: auto; z-index: 30; transition: transform .2s; border-right: 1px solid #1e293b; }
+    .brand { font-weight: 800; font-size: 18px; color: #fff; padding: 6px 10px 14px; display: flex; justify-content: space-between; align-items: center; }
+    .nav-group { font-size: 11px; text-transform: uppercase; color: #64748b; padding: 12px 10px 6px; letter-spacing: .05em; }
+    .nav-btn { width: 100%; text-align: left; background: none; border: 0; color: #cbd5e1; padding: 9px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; display: flex; justify-content: space-between; }
+    .nav-btn:hover, .nav-btn.active { background: #1e293b; color: #fff; }
+    .main { margin-left: 250px; flex: 1; padding: 16px; max-width: 1200px; width: 100%; }
+    .topbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; background: var(--card); border: 1px solid var(--border); padding: 12px 14px; border-radius: 12px; margin-bottom: 14px; }
+    .pill { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .grid-2 { display: grid; grid-template-columns: 1.3fr .7fr; gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+    .stat-val { font-size: 20px; font-weight: 700; margin-top: 6px; color: var(--accent-2); }
+    .progress { height: 8px; background: var(--bg); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .progress > i { display: block; height: 100%; width: 35%; background: linear-gradient(90deg, var(--accent), var(--ok)); }
+    label { display: block; font-size: 13px; color: var(--muted); margin-top: 10px; }
+    input, select, .btn { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); margin-top: 6px; font-size: 14px; }
+    .btn { background: var(--accent); border: 0; color: #fff; font-weight: 600; cursor: pointer; }
+    .btn.ok { background: var(--ok); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    .qr-box { text-align: center; padding: 12px; border: 1px dashed var(--border); border-radius: 10px; margin-top: 10px; }
+    .hidden { display: none; }
+    .menu-toggle { display: none; }
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .main { margin-left: 0; }
+      .menu-toggle { display: inline-flex; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <span>SMM PANEL</span>
+      <button class="pill menu-toggle" onclick="toggleMenu()">✕</button>
+    </div>
+    <div class="nav-group">Hệ thống</div>
+    <button class="nav-btn active" data-tab="order" onclick="openTab('order', this)">Trang chủ / Đặt đơn</button>
+    <button class="nav-btn" data-tab="deposit" onclick="openTab('deposit', this)">Nạp tiền (QR)</button>
+    <button class="nav-btn" data-tab="orders" onclick="openTab('orders', this)">Lịch sử đơn hàng</button>
+    <button class="nav-btn" data-tab="logs" onclick="openTab('logs', this)">Nhật ký hoạt động</button>
+    <button class="nav-btn" data-tab="account" onclick="openTab('account', this)">Tài khoản & Cấp bậc</button>
+    <div class="nav-group">Nền tảng</div>
+    <div id="platform-nav"></div>
+  </aside>
 
+  <main class="main">
+    <div class="topbar">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="pill menu-toggle" onclick="toggleMenu()">☰ Menu</button>
+        <strong id="user-email">demo@smm.local</strong>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="pill" onclick="toggleTheme()">Light / Dark</button>
+        <button class="pill" onclick="toggleWidth()">Fluid / Boxed</button>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card"><div style="color:var(--muted);font-size:13px">Số dư hiện tại</div><div class="stat-val" id="balance">0đ</div></div>
+      <div class="card"><div style="color:var(--muted);font-size:13px">Tổng nạp</div><div class="stat-val" id="total-deposit">0đ</div></div>
+      <div class="card">
+        <div style="color:var(--muted);font-size:13px">Cấp bậc: Member → VIP</div>
+        <div class="progress"><i id="rank-bar"></i></div>
+      </div>
+    </div>
+
+    <section id="tab-order" class="grid-2">
+      <div class="card">
+        <h3>Tạo đơn mới — <span id="active-platform">Tất cả</span></h3>
+        <form id="order-form">
+          <label>Nền tảng</label>
+          <select id="platform-filter" onchange="renderServices()"></select>
+          <label>Gói dịch vụ</label>
+          <select id="service-select" onchange="calcPrice()" required></select>
+          <label>Link mục tiêu</label>
+          <input id="link-input" type="url" placeholder="https://..." required />
+          <label>Số lượng (<span id="qty-hint">min - max</span>)</label>
+          <input id="qty-input" type="number" oninput="calcPrice()" required />
+          <div style="margin-top:10px;font-size:14px">Thành tiền dự kiến: <strong id="est-price">0đ</strong></div>
+          <button class="btn" type="submit" style="margin-top:12px">Mua ngay</button>
+        </form>
+        <div id="order-msg" style="margin-top:10px;font-size:13px"></div>
+      </div>
+
+      <div class="card">
+        <h3>Thông báo & Lưu ý</h3>
+        <ul style="padding-left:18px;line-height:1.7;font-size:14px;color:var(--muted)">
+          <li>Kiểm tra đúng trạng thái công khai của link trước khi tạo đơn.</li>
+          <li>Không buff chồng nhiều đơn cho cùng 1 link khi đơn cũ chưa chạy xong.</li>
+          <li>Nạp PayOS tự động cộng số dư sau khi webhook xác nhận.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="tab-deposit" class="card hidden">
+      <h3>Nạp tiền tự động (PayOS)</h3>
+      <form id="deposit-form">
+        <label>Số tiền (VND)</label>
+        <input id="amount-input" type="number" min="1000" step="1000" value="50000" required />
+        <button class="btn ok" type="submit" style="margin-top:12px">Tạo mã QR nạp tiền</button>
+      </form>
+      <div class="qr-box" id="qr-box">Nhập số tiền và bấm tạo mã để nhận link thanh toán / QR PayOS.</div>
+    </section>
+
+    <section id="tab-orders" class="card hidden">
+      <h3>Lịch sử đơn hàng</h3>
+      <table>
+        <thead><tr><th>ID</th><th>Dịch vụ</th><th>SL</th><th>Giá</th><th>Trạng thái</th></tr></thead>
+        <tbody id="orders-body"></tbody>
+      </table>
+    </section>
+
+    <section id="tab-logs" class="card hidden">
+      <h3>Nhật ký hoạt động</h3>
+      <table>
+        <thead><tr><th>Loại</th><th>Chi tiết</th><th>Thời gian</th></tr></thead>
+        <tbody id="logs-body"></tbody>
+      </table>
+    </section>
+
+    <section id="tab-account" class="card hidden">
+      <h3>Tài khoản & Bảng giá cấp bậc</h3>
+      <p id="acc-info"></p>
+      <table>
+        <thead><tr><th>Cấp</th><th>Mức nạp</th><th>Ưu đãi</th></tr></thead>
+        <tbody>
+          <tr><td>Member</td><td>0đ</td><td>Giá tiêu chuẩn</td></tr>
+          <tr><td>Silver</td><td>1.000.000đ</td><td>Giảm 3%</td></tr>
+          <tr><td>VIP</td><td>5.000.000đ</td><td>Giảm 7%</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    const PLATFORMS = ['Tất cả','Facebook','Facebook Vip','TikTok','Instagram','Youtube','Shopee','Google','Telegram','Twitter','Thread','Lazada','Bigo live'];
+    let services = [], orders = [];
+
+    function toggleMenu() { document.getElementById('sidebar').classList.toggle('open'); }
+    function toggleTheme() {
+      const el = document.documentElement;
+      el.dataset.theme = el.dataset.theme === 'dark' ? 'light' : 'dark';
+    }
+    function toggleWidth() {
+      const m = document.querySelector('.main');
+      m.style.maxWidth = m.style.maxWidth === '100%' ? '1200px' : '100%';
+    }
+    function openTab(name, btn) {
+      document.querySelectorAll('section[id^="tab-"]').forEach(s => s.classList.add('hidden'));
+      document.getElementById('tab-' + name).classList.remove('hidden');
+      if (btn) {
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      }
+      document.getElementById('sidebar').classList.remove('open');
+    }
+
+    function initPlatforms() {
+      document.getElementById('platform-nav').innerHTML = PLATFORMS.slice(1).map(p =>
+        `<button class="nav-btn" onclick="selectPlatform('${p}', this)">${p}</button>`
+      ).join('');
+      document.getElementById('platform-filter').innerHTML = PLATFORMS.map(p => `<option value="${p}">${p}</option>`).join('');
+    }
+
+    function selectPlatform(p, btn) {
+      document.getElementById('platform-filter').value = p;
+      document.getElementById('active-platform').textContent = p;
+      renderServices();
+      openTab('order', btn);
+    }
+
+    function renderServices() {
+      const p = document.getElementById('platform-filter').value;
+      document.getElementById('active-platform').textContent = p;
+      const list = p === 'Tất cả' ? services : services.filter(s => s.category.toLowerCase() === p.toLowerCase());
+      const sel = document.getElementById('service-select');
+      sel.innerHTML = list.length
+        ? list.map(s => `<option value="${s.id}" data-rate="${s.rate}" data-min="${s.min_qty}" data-max="${s.max_qty}">${s.name} — ${s.rate}đ/1k</option>`).join('')
+        : '<option value="">Chưa có gói cho mục này</option>';
+      calcPrice();
+    }
+
+    function calcPrice() {
+      const opt = document.getElementById('service-select').selectedOptions[0];
+      if (!opt || !opt.value) return;
+      const rate = Number(opt.dataset.rate || 0);
+      const min = Number(opt.dataset.min || 1);
+      const max = Number(opt.dataset.max || 100000);
+      document.getElementById('qty-hint').textContent = `${min} - ${max}`;
+      const qty = Number(document.getElementById('qty-input').value || 0);
+      document.getElementById('est-price').textContent = `${((qty / 1000) * rate).toLocaleString('vi-VN')}đ`;
+    }
+
+    async function loadAll() {
+      const [uRes, sRes, oRes] = await Promise.all([
+        fetch('/api/user').then(r => r.json()).catch(() => ({})),
+        fetch('/api/services').then(r => r.json()).catch(() => ({})),
+        fetch('/api/orders').then(r => r.json()).catch(() => ({})),
+      ]);
+      const u = uRes.user;
+      if (u) {
+        document.getElementById('user-email').textContent = u.email;
+        document.getElementById('balance').textContent = `${Number(u.balance).toLocaleString('vi-VN')}đ`;
+        document.getElementById('acc-info').textContent = `Email: ${u.email} | Số dư: ${Number(u.balance).toLocaleString('vi-VN')}đ`;
+      }
+      services = sRes.services || [];
+      orders = oRes.orders || [];
+      renderServices();
+
+      document.getElementById('orders-body').innerHTML = orders.map(o =>
+        `<tr><td>#${o.id}</td><td>${o.service_name || o.service_id}</td><td>${o.quantity}</td><td>${Number(o.charge).toLocaleString('vi-VN')}đ</td><td>${o.status}</td></tr>`
+      ).join('') || '<tr><td colspan="5">Chưa có đơn hàng</td></tr>';
+
+      document.getElementById('logs-body').innerHTML = orders.map(o =>
+        `<tr><td>Tạo đơn</td><td>Đơn #${o.id} (${o.quantity})</td><td>${o.created_at || ''}</td></tr>`
+      ).join('') || '<tr><td colspan="3">Chưa có hoạt động</td></tr>';
+    }
+
+    document.getElementById('order-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          service_id: Number(document.getElementById('service-select').value),
+          link: document.getElementById('link-input').value,
+          quantity: Number(document.getElementById('qty-input').value),
+        }),
+      });
+      const data = await res.json();
+      document.getElementById('order-msg').textContent = data.ok ? `Đã tạo đơn #${data.order_id}` : (data.error || 'Lỗi tạo đơn');
+      loadAll();
+    });
+
+    document.getElementById('deposit-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/deposits/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: Number(document.getElementById('amount-input').value) }),
+      });
+      const data = await res.json();
+      const checkoutUrl = data?.payos?.data?.checkoutUrl;
+      const qrCode = data?.payos?.data?.qrCode;
+      document.getElementById('qr-box').innerHTML = checkoutUrl
+        ? `<p>Mã đơn: <strong>${data.order_code}</strong></p><a class="btn" href="${checkoutUrl}" target="_blank">Mở trang thanh toán PayOS</a>${qrCode ? `<p style="word-break:break-all;font-size:12px;margin-top:8px">${qrCode}</p>` : ''}`
+        : `<pre style="text-align:left;white-space:pre-wrap">${JSON.stringify(data, null, 2)}</pre>`;
+    });
+
+    initPlatforms();
+    loadAll();
+  </script>
+</body>
+</html>
