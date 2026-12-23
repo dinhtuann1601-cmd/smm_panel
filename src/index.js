@@ -294,3 +294,42 @@ export default {
     }
   },
 };
+async function getDiscountPct(env) {
+  const row = await env.DB.prepare('SELECT discount_pct FROM site_config WHERE id = 1').first();
+  const pct = Number(row?.discount_pct || 0);
+  return Number.isFinite(pct) ? Math.min(90, Math.max(0, pct)) : 0;
+}
+
+function applyDiscount(rate, pct) {
+  return Math.max(1, Math.round(Number(rate) * (1 - pct / 100)));
+}
+
+async function callBaostar(env, params) {
+  if (!env.BAOSTAR_API_URL || !env.BAOSTAR_API_KEY) {
+    throw new Error('Thiếu BAOSTAR_API_URL hoặc BAOSTAR_API_KEY');
+  }
+  const body = new URLSearchParams({ key: env.BAOSTAR_API_KEY, ...params });
+  const res = await fetch(env.BAOSTAR_API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data || data.error) {
+    throw new Error(data?.error ? String(data.error) : `Baostar HTTP ${res.status}`);
+  }
+  return data;
+}
+
+async function refundOnce(env, orderRow, reason) {
+  const upd = await env.DB.prepare(
+    `UPDATE orders SET status = 'refunded', refunded = 1, updated_at = datetime('now')
+     WHERE id = ? AND refunded = 0`
+  ).bind(orderRow.id).run();
+  if ((upd.meta?.changes || 0) > 0) {
+    await env.DB.prepare('UPDATE users SET balance = balance + ? WHERE id = ?')
+      .bind(orderRow.charge, orderRow.user_id).run();
+    await env.DB.prepare('INSERT INTO balance_logs (user_id, delta, reason) VALUES (?, ?, ?)')
+      .bind(orderRow.user_id, orderRow.charge, reason).run();
+  }
+}
