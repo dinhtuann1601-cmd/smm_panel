@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMM Panel</title>
+  <style>
+    :root { --bg:#0b1020; --panel:#0f172a; --card:#131d33; --text:#e2e8f0; --muted:#94a3b8; --border:#23324d; --accent:#2563eb; --ok:#10b981; --err:#ef4444; --warn:#f59e0b; }
+    [data-theme="light"] { --bg:#f1f5f9; --panel:#0f172a; --card:#ffffff; --text:#0f172a; --muted:#64748b; --border:#cbd5e1; }
+    *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+    .auth-wrap{max-width:420px;margin:8vh auto;padding:16px}
+    .app{display:flex;min-height:100vh}
+    .sidebar{width:250px;background:var(--panel);color:#cbd5e1;padding:14px 10px;position:fixed;inset:0 auto 0 0;overflow-y:auto;z-index:40;border-right:1px solid #1e293b;transition:transform .2s}
+    .backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:30}
+    .backdrop.show{display:block}
+    .brand{font-weight:800;font-size:17px;color:#fff;padding:6px 10px 14px;display:flex;justify-content:space-between;align-items:center}
+    .group-title{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;padding:12px 10px 6px}
+    .nav-item{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:9px;color:#cbd5e1;text-decoration:none;font-size:14px;margin-bottom:2px}
+    .nav-item:hover,.nav-item.active{background:#1e293b;color:#fff}
+    .main{margin-left:250px;flex:1;padding:16px;max-width:1220px;width:100%}
+    .topbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:14px}
+    .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}
+    .stat{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px}
+    .stat small{color:var(--muted);display:block} .stat strong{font-size:19px;margin-top:6px;display:block}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:14px}
+    .grid-2{display:grid;grid-template-columns:1.35fr .65fr;gap:14px}
+    .banner{background:rgba(37,99,235,.14);border:1px solid rgba(59,130,246,.45);border-radius:14px;padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+    label{display:block;font-size:12px;color:var(--muted);margin-top:10px}
+    input,select,textarea{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);margin-top:6px;font-size:14px}
+    .btn{width:100%;padding:11px 14px;border-radius:10px;border:0;background:var(--accent);color:#fff;font-weight:700;cursor:pointer;margin-top:12px;font-size:14px;text-decoration:none;display:inline-block;text-align:center}
+    .btn.ok{background:var(--ok)} .btn.ghost{background:transparent;border:1px solid var(--border);color:var(--text)}
+    .btn.sm{width:auto;margin-top:0;padding:8px 12px;font-size:13px} .btn.err{background:var(--err)}
+    .summary{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:12px;display:flex;justify-content:space-between;align-items:center}
+    .table-wrap{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{padding:10px 8px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+    .badge{padding:3px 8px;border-radius:999px;font-size:12px;background:rgba(37,99,235,.18);color:#93c5fd}
+    .toast-wrap{position:fixed;right:16px;bottom:16px;z-index:80;display:flex;flex-direction:column;gap:8px;max-width:340px}
+    .toast{background:var(--panel);color:#fff;border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:10px;padding:11px 14px;font-size:13px;box-shadow:0 10px 25px rgba(0,0,0,.35)}
+    .toast.ok{border-left-color:var(--ok)} .toast.err{border-left-color:var(--err)}
+    .modal{position:fixed;inset:0;background:rgba(0,0,0,.68);z-index:90;display:flex;align-items:center;justify-content:center;padding:16px}
+    .modal-box{background:var(--card);border:1px solid var(--border);border-radius:16px;max-width:460px;width:100%;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.45)}
+    .hidden{display:none!important} .menu-btn{display:none}
+    @media(max-width:920px){
+      .sidebar{transform:translateX(-100%)} .sidebar.open{transform:translateX(0)}
+      .main{margin-left:0;padding:12px} .menu-btn{display:inline-flex} .stats,.grid-2{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+  <div id="toast-wrap" class="toast-wrap"></div>
+
+  <div id="notice-modal" class="modal hidden">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <h3 id="notice-title" style="margin:0">Thông báo hệ thống</h3>
+        <span class="badge">Mới</span>
+      </div>
+      <div id="notice-body" style="color:var(--muted);font-size:14px;line-height:1.65;margin-top:10px">
+        • Nạp tiền tự động qua SePay/PayOS, kiểm tra kỹ nội dung trước khi chuyển.<br/>
+        • Kiểm tra kỹ link công khai và giới hạn tối thiểu/tối đa trước khi đặt đơn.<br/>
+        • Giá dịch vụ hiển thị theo 1.000 số lượng.
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <a class="btn ok" href="#deposit" onclick="closeNotice()">Nạp tiền ngay</a>
+        <button class="btn ghost" onclick="closeNotice()">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="auth-screen" class="auth-wrap">
+    <div class="card">
+      <h2 id="auth-title" style="margin:0 0 6px">Đăng nhập</h2>
+      <div style="color:var(--muted);font-size:13px">Tài khoản mới mặc định 0đ.</div>
+      <form id="auth-form">
+        <label>Email</label>
+        <input id="auth-email" type="email" required />
+        <label>Mật khẩu</label>
+        <input id="auth-pass" type="password" minlength="6" required />
+        <button class="btn" type="submit" id="auth-submit">Đăng nhập</button>
+      </form>
+      <button class="btn ghost" onclick="switchAuth()">Chuyển sang Đăng ký</button>
+      <div id="auth-msg" style="margin-top:10px;color:var(--err);font-size:13px"></div>
+    </div>
+  </div>
+
+  <div id="app-screen" class="app hidden">
+    <div id="backdrop" class="backdrop" onclick="toggleMenu(false)"></div>
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">
+        <span>SMM PANEL</span>
+        <button class="btn sm ghost menu-btn" onclick="toggleMenu(false)">✕</button>
+      </div>
+      <div class="group-title">Hệ thống</div>
+      <a class="nav-item" href="#home">Trang chủ</a>
+      <a class="nav-item" href="#order">Tạo đơn mới</a>
+      <a class="nav-item" href="#deposit">Nạp tiền</a>
+      <a class="nav-item" href="#orders">Lịch sử đơn hàng</a>
+      <a class="nav-item" href="#account">Tài khoản</a>
+      <a class="nav-item" href="#admin">Quản trị (Admin)</a>
+      <div class="group-title">Dịch vụ</div>
+      <div id="platform-nav"></div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button class="btn sm ghost menu-btn" onclick="toggleMenu(true)">☰ Menu</button>
+          <strong id="u-email"></strong>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn sm ghost" onclick="openNotice(true)">Thông báo</button>
+          <button class="btn sm ghost" onclick="toggleTheme()">Light/Dark</button>
+          <button class="btn sm err" onclick="logout()">Đăng xuất</button>
+        </div>
+      </div>
+
+      <div id="notice-banner" class="banner">
+        <div style="font-size:13px"><strong>Thông báo nổi:</strong> Đang hiển thị <span id="svc-count-banner">0</span> gói dịch vụ. Nhớ kiểm tra kỹ link trước khi đặt đơn.</div>
+        <button class="btn sm ghost" onclick="dismissBanner()">Ẩn</button>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><small>Số dư khả dụng</small><strong id="u-balance">0đ</strong></div>
+        <div class="stat"><small>Tổng đơn hàng</small><strong id="u-orders-count">0</strong></div>
+        <div class="stat"><small>Số gói hiện có</small><strong id="u-services-count">0</strong></div>
+      </div>
+
+      <section id="tab-home" class="grid-2">
+        <div class="card">
+          <h3 style="margin:0 0 8px">Trang chủ</h3>
+          <div style="color:var(--muted);font-size:14px;line-height:1.7">
+            Chào mừng bạn quay lại hệ thống. Chọn nhanh thao tác bên dưới để đặt đơn, nạp số dư hoặc xem tài khoản:
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+            <a class="btn sm" href="#order">Đặt đơn ngay</a>
+            <a class="btn sm ok" href="#deposit">Nạp tiền</a>
+            <a class="btn sm ghost" href="#orders">Lịch sử đơn</a>
+            <a class="btn sm ghost" href="#account">Tài khoản</a>
+          </div>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 8px">Danh mục nhanh</h3>
+          <div id="home-cats" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+        </div>
+      </section>
+
+      <section id="tab-order" class="grid-2 hidden">
+        <div class="card">
+          <h3 style="margin:0 0 4px">Đặt đơn — <span id="u-active-cat">Tất cả</span></h3>
+          <div id="svc-meta" style="color:var(--muted);font-size:13px">Chọn nền tảng và gói bên dưới.</div>
+          <form id="order-form">
+            <label>Nền tảng</label>
+            <select id="cat-select" onchange="onCatChange()"></select>
+            <label>Tìm gói nhanh</label>
+            <input id="svc-search" type="text" placeholder="Nhập từ khóa (VD: like, view, follow)..." oninput="renderServices()" />
+            <label>Gói dịch vụ</label>
+            <select id="service-select" onchange="updateCalc()" required></select>
+            <label>Link mục tiêu</label>
+            <input id="link-input" type="url" placeholder="https://..." required />
+            <label>Số lượng</label>
+            <input id="qty-input" type="number" min="1" oninput="updateCalc()" required />
+            <div class="summary">
+              <span style="color:var(--muted);font-size:13px">Thành tiền ước tính</span>
+              <strong id="est-charge" style="font-size:18px;color:#60a5fa">0đ</strong>
+            </div>
+            <button class="btn" type="submit">Mua ngay</button>
+          </form>
+          <div id="order-msg" style="margin-top:10px;font-size:13px"></div>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 8px">Lưu ý nhanh</h3>
+          <div style="color:var(--muted);font-size:13px;line-height:1.7">
+            <div>• Đổi mục tự cập nhật URL dạng <code>#platform/TikTok</code>.</div>
+            <div>• Quản trị tại <code>#admin</code> bằng <code>ADMIN_SYNC_TOKEN</code>.</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-deposit" class="card hidden">
+        <h3 style="margin:0 0 6px">Nạp tiền</h3>
+        <form id="deposit-form">
+          <label>Số tiền (VND)</label>
+          <input id="amount-input" type="number" min="2000" step="1000" value="20000" required />
+          <button class="btn ok" type="submit">Tạo QR / Link thanh toán</button>
+        </form>
+        <div id="deposit-msg" style="margin-top:14px;font-size:13px"></div>
+      </section>
+
+      <section id="tab-orders" class="card hidden">
+        <h3 style="margin:0 0 10px">Lịch sử đơn hàng</h3>
+        <div class="table-wrap">
+          <table><thead><tr><th>ID</th><th>Dịch vụ</th><th>SL</th><th>Giá</th><th>Trạng thái</th></tr></thead><tbody id="orders-body"></tbody></table>
+        </div>
+      </section>
+
+      <section id="tab-account" class="card hidden">
+        <h3 style="margin:0 0 8px">Thông tin tài khoản</h3>
+        <div style="font-size:14px;line-height:1.9">
+          <div>Email: <strong id="acc-email"></strong></div>
+          <div>ID người dùng: <strong id="acc-id"></strong></div>
+          <div>Ngày tạo: <strong id="acc-created"></strong></div>
+          <div>Số dư hiện tại: <strong id="acc-balance"></strong></div>
+          <div>Tổng đơn đã đặt: <strong id="acc-orders"></strong></div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+          <a class="btn sm ok" href="#deposit">Nạp thêm tiền</a>
+          <a class="btn sm ghost" href="#orders">Xem đơn hàng</a>
+          <button class="btn sm err" onclick="logout()">Đăng xuất</button>
+        </div>
+      </section>
+
+      <section id="tab-admin" class="card hidden">
+        <h3 style="margin:0 0 10px">Quản trị hệ thống</h3>
+        <div id="admin-login-box">
+          <form id="admin-login-form">
+            <label>ADMIN_SYNC_TOKEN</label>
+            <input id="admin-token-input" type="password" required />
+            <button class="btn" type="submit">Đăng nhập Admin</button>
+          </form>
+          <div id="admin-msg" style="margin-top:8px;color:var(--err);font-size:13px"></div>
+        </div>
+        <div id="admin-panel" class="hidden">
+          <div class="topbar">
+            <span class="badge">Admin Session Active</span>
+            <button class="btn sm err" onclick="adminLogout()">Thoát Admin</button>
+          </div>
+          <h4>Đồng bộ dịch vụ (JSON)</h4>
+          <textarea id="sync-json" rows="4" placeholder='[{"provider_service_id":"901","name":"Test","category":"TikTok","rate":20,"min_qty":50,"max_qty":50000}]'></textarea>
+          <button class="btn ok" onclick="syncServices()">Sync dịch vụ</button>
+          <h4 style="margin-top:18px">Cộng / trừ số dư</h4>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">
+            <input id="adj-uid" type="number" placeholder="User ID" />
+            <input id="adj-delta" type="number" placeholder="+/- VND" />
+            <input id="adj-reason" type="text" placeholder="Lý do" />
+          </div>
+          <button class="btn" onclick="adjustBalance()">Cập nhật số dư</button>
+          <h4 style="margin-top:18px">Đơn hàng</h4>
+          <div class="table-wrap"><table><thead><tr><th>ID</th><th>User</th><th>Dịch vụ</th><th>Giá</th><th>Trạng thái</th><th>Đổi</th></tr></thead><tbody id="admin-orders-body"></tbody></table></div>
+          <h4 style="margin-top:18px">Nạp tiền</h4>
+          <div class="table-wrap"><table><thead><tr><th>ID</th><th>User</th><th>Mã</th><th>Số tiền</th><th>TT</th></tr></thead><tbody id="admin-deposits-body"></tbody></table></div>
+          <h4 style="margin-top:18px">Người dùng</h4>
+          <div class="table-wrap"><table><thead><tr><th>ID</th><th>Email</th><th>Số dư</th></tr></thead><tbody id="admin-users-body"></tbody></table></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const CATS = ['Tất cả','Facebook','Facebook Vip','TikTok','Instagram','Youtube','Shopee','Google','Telegram'];
+    const $ = (id) => document.getElementById(id);
+    let isRegister = false, services = [], orders = [], noticeShownThisLoad = false;
+
+    function toast(msg, type = 'info') {
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      el.textContent = msg;
+      $('toast-wrap').appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+    function openNotice(force = false) {
+      if (!force && noticeShownThisLoad) return;
+      noticeShownThisLoad = true;
+      $('notice-modal').classList.remove('hidden');
+    }
+    function closeNotice() { $('notice-modal').classList.add('hidden'); }
+    function dismissBanner() { $('notice-banner').classList.add('hidden'); }
+    function toggleMenu(open) { $('sidebar').classList.toggle('open', open); $('backdrop').classList.toggle('show', open); }
+    function switchAuth() {
+      isRegister = !isRegister;
+      $('auth-title').textContent = isRegister ? 'Đăng ký' : 'Đăng nhập';
+      $('auth-submit').textContent = isRegister ? 'Đăng ký' : 'Đăng nhập';
+      $('auth-msg').textContent = '';
+    }
+    function toggleTheme() { const el = document.documentElement; el.dataset.theme = el.dataset.theme === 'dark' ? 'light' : 'dark'; }
+    function onCatChange() { const c = $('cat-select').value; location.hash = c === 'Tất cả' ? '#order' : `#platform/${encodeURIComponent(c)}`; }
+
+    function updateCalc() {
+      const opt = $('service-select').selectedOptions[0];
+      if (!opt || !opt.value) { $('svc-meta').textContent = 'Không có gói.'; $('est-charge').textContent = '0đ'; return; }
+      const rate = Number(opt.dataset.rate || 0), min = Number(opt.dataset.min || 1), max = Number(opt.dataset.max || 1);
+      $('svc-meta').textContent = `Giá: ${rate.toLocaleString('vi-VN')}đ / 1.000 • Tối thiểu: ${min} • Tối đa: ${max}`;
+      $('qty-input').min = min; $('qty-input').max = max;
+      const qty = Number($('qty-input').value || 0);
+      $('est-charge').textContent = `${Math.round((qty / 1000) * rate).toLocaleString('vi-VN')}đ`;
+    }
+    function renderServices() {
+      const c = $('cat-select').value || 'Tất cả';
+      const q = ($('svc-search').value || '').trim().toLowerCase();
+      $('u-active-cat').textContent = c;
+      const list = services.filter(s => {
+        const matchCat = c === 'Tất cả' || s.category.toLowerCase() === c.toLowerCase();
+        const matchQ = !q || s.name.toLowerCase().includes(q) || String(s.provider_service_id).includes(q);
+        return matchCat && matchQ;
+      });
+      $('service-select').innerHTML = list.length
+        ? list.map(s => `<option value="${s.id}" data-rate="${s.rate}" data-min="${s.min_qty}" data-max="${s.max_qty}">#${s.provider_service_id} - ${s.name} (${Number(s.rate).toLocaleString('vi-VN')}đ/1k)</option>`).join('')
+        : '<option value="">Không có gói phù hợp</option>';
+      updateCalc();
+    }
+
+    function applyRoute() {
+      const h = decodeURIComponent(location.hash || '#home');
+      let tab = 'home';
+      if (h === '#order') tab = 'order';
+      else if (h === '#deposit') tab = 'deposit';
+      else if (h === '#orders') tab = 'orders';
+      else if (h === '#account') tab = 'account';
+      else if (h === '#admin') tab = 'admin';
+      else if (h.startsWith('#platform/')) {
+        tab = 'order';
+        const cat = h.slice('#platform/'.length);
+        if (CATS.includes(cat)) $('cat-select').value = cat;
+      }
+      ['home','order','deposit','orders','account','admin'].forEach(t => $('tab-'+t).classList.toggle('hidden', t !== tab));
+      document.querySelectorAll('.nav-item').forEach(a => a.classList.toggle('active', a.getAttribute('href') === (tab === 'order' && h.startsWith('#platform/') ? h : '#' + tab)));
+      renderServices();
+      toggleMenu(false);
+      if (tab === 'admin') loadAdmin();
+    }
+    window.addEventListener('hashchange', applyRoute);
+
+    async function loadNoticeFromApi() {
+      try {
+        const r = await fetch('/api/notice');
+        if (!r.ok) return;
+        const data = await r.json();
+        const n = data?.notice;
+        if (!n) return;
+        if (n.title) $('notice-title').textContent = n.title;
+        if (n.content) $('notice-body').innerHTML = String(n.content).replace(/\n/g, '<br/>');
+        if (Number(n.enabled) === 0) {
+          $('notice-banner').classList.add('hidden');
+          closeNotice();
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    $('auth-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = $('auth-msg'), btn = $('auth-submit');
+      msg.textContent = ''; btn.disabled = true;
+      try {
+        const res = await fetch(isRegister ? '/api/auth/register' : '/api/auth/login', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ email: $('auth-email').value, password: $('auth-pass').value })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { msg.textContent = data.error || `Lỗi ${res.status}`; return; }
+        toast(isRegister ? 'Đăng ký thành công' : 'Đăng nhập thành công', 'ok');
+        await boot();
+      } catch (err) { msg.textContent = 'Lỗi mạng: ' + err.message; }
+      finally { btn.disabled = false; }
+    });
+
+    async function logout() { await fetch('/api/auth/logout',{method:'POST'}); location.reload(); }
+
+    async function boot() {
+      const uRes = await fetch('/api/user').then(r => r.json()).catch(() => ({}));
+      if (!uRes.user) { $('auth-screen').classList.remove('hidden'); $('app-screen').classList.add('hidden'); return; }
+      $('auth-screen').classList.add('hidden'); $('app-screen').classList.remove('hidden');
+
+      const bal = `${Number(uRes.user.balance).toLocaleString('vi-VN')}đ`;
+      $('u-email').textContent = uRes.user.email;
+      $('u-balance').textContent = bal;
+      $('acc-email').textContent = uRes.user.email;
+      $('acc-id').textContent = uRes.user.id;
+      $('acc-created').textContent = uRes.user.created_at || '-';
+      $('acc-balance').textContent = bal;
+
+      $('cat-select').innerHTML = CATS.map(c => `<option>${c}</option>`).join('');
+      $('platform-nav').innerHTML = CATS.slice(1).map(c => `<a class="nav-item" href="#platform/${encodeURIComponent(c)}">${c}</a>`).join('');
+      $('home-cats').innerHTML = CATS.slice(1).map(c => `<a class="btn sm ghost" href="#platform/${encodeURIComponent(c)}">${c}</a>`).join('');
+
+      const [sRes, oRes] = await Promise.all([fetch('/api/services').then(r=>r.json()), fetch('/api/orders').then(r=>r.json())]);
+      services = sRes.services || [];
+      orders = oRes.orders || [];
+      $('u-orders-count').textContent = orders.length;
+      $('acc-orders').textContent = orders.length;
+      $('u-services-count').textContent = services.length;
+      $('svc-count-banner').textContent = services.length;
+      $('orders-body').innerHTML = orders.map(o => `<tr><td>#${o.id}</td><td>${o.service_name||o.service_id}</td><td>${o.quantity}</td><td>${Number(o.charge).toLocaleString('vi-VN')}đ</td><td><span class="badge">${o.status}</span></td></tr>`).join('') || '<tr><td colspan="5">Chưa có đơn</td></tr>';
+      applyRoute();
+
+      const disabledByApi = await loadNoticeFromApi();
+      if (!disabledByApi) openNotice(false);
+    }
+
+    $('order-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/orders', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ service_id: Number($('service-select').value), link: $('link-input').value, quantity: Number($('qty-input').value) })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.ok) { toast(`Đã tạo đơn #${data.order_id}`, 'ok'); $('order-msg').textContent = `Đã tạo đơn #${data.order_id}`; }
+      else { toast(data.error || 'Lỗi tạo đơn', 'err'); $('order-msg').textContent = data.error || 'Lỗi'; }
+      boot();
+    });
+
+    $('deposit-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/deposits/create', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ amount: Number($('amount-input').value) })
+      });
+      const data = await res.json().catch(() => ({}));
+      const payUrl = data.checkout_url || data.qr_url;
+      if (!data.ok || !payUrl) {
+        const err = data.error || 'Lỗi thanh toán';
+        toast(err, 'err');
+        $('deposit-msg').innerHTML = `<span style="color:var(--err)">${err}</span>`;
+        return;
+      }
+      toast('Đã tạo mã nạp tiền', 'ok');
+      const qr = data.qr_url ? `<img src="${data.qr_url}" style="display:block;max-width:260px;margin:10px 0;border-radius:10px" />`
+        : (data.qr_code ? `<img src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(data.qr_code)}" style="display:block;margin:10px 0;border-radius:10px" />` : '');
+      const codeLine = data.pay_code ? `<div>Nội dung CK: <b>${data.pay_code}</b></div>` : '';
+      $('deposit-msg').innerHTML = `Mã đơn: <b>${data.order_code}</b>${codeLine}${qr}<a class="btn ok" href="${payUrl}" target="_blank">Mở trang thanh toán</a>`;
+    });
+
+    $('admin-login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/admin/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token: $('admin-token-input').value }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { $('admin-msg').textContent = data.error || 'Sai token'; return; }
+      toast('Đăng nhập Admin thành công', 'ok');
+      loadAdmin();
+    });
+    async function adminLogout() { await fetch('/api/admin/logout',{method:'POST'}); loadAdmin(); }
+    async function loadAdmin() {
+      const s = await fetch('/api/admin/session').then(r=>r.json()).catch(()=>({authorized:false}));
+      $('admin-login-box').classList.toggle('hidden', Boolean(s.authorized));
+      $('admin-panel').classList.toggle('hidden', !s.authorized);
+      if (!s.authorized) return;
+      const [oRes, dRes, uRes] = await Promise.all([
+        fetch('/api/admin/orders').then(r=>r.json()),
+        fetch('/api/admin/deposits').then(r=>r.json()),
+        fetch('/api/admin/users').then(r=>r.json()),
+      ]);
+      $('admin-orders-body').innerHTML = (oRes.orders||[]).map(o => `<tr><td>#${o.id}</td><td>${o.email||''}</td><td>${o.service_name||''}</td><td>${o.charge}</td><td>${o.status}</td><td><select onchange="setOrderStatus(${o.id},this.value)">${['pending','processing','completed','refunded'].map(st=>`<option ${st===o.status?'selected':''}>${st}</option>`).join('')}</select></td></tr>`).join('');
+      $('admin-deposits-body').innerHTML = (dRes.deposits||[]).map(d => `<tr><td>#${d.id}</td><td>${d.email||''}</td><td>${d.order_code}</td><td>${d.amount}</td><td>${d.status}</td></tr>`).join('');
+      $('admin-users-body').innerHTML = (uRes.users||[]).map(u => `<tr><td>#${u.id}</td><td>${u.email}</td><td>${u.balance}</td></tr>`).join('');
+    }
+    async function setOrderStatus(id, status) { await fetch('/api/admin/orders/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,status})}); toast('Đã đổi trạng thái', 'ok'); loadAdmin(); }
+    async function syncServices() {
+      const servicesArr = JSON.parse($('sync-json').value || '[]');
+      const res = await fetch('/api/admin/sync-services',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({services:servicesArr})});
+      const data = await res.json().catch(() => ({}));
+      toast(data.ok ? `Đã sync ${data.synced} gói` : (data.error || 'Lỗi'), data.ok ? 'ok' : 'err');
+      boot();
+    }
+    async function adjustBalance() {
+      const res = await fetch('/api/admin/users/balance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:Number($('adj-uid').value),delta:Number($('adj-delta').value),reason:$('adj-reason').value})});
+      const data = await res.json().catch(() => ({}));
+      toast(data.ok ? 'Đã cập nhật số dư' : (data.error || 'Lỗi'), data.ok ? 'ok' : 'err');
+      loadAdmin();
+    }
+
+    boot();
+  </script>
+</body>
+</html>
