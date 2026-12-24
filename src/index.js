@@ -315,7 +315,18 @@ let S={services:[],user:null,settings:{}}, ADM={deposits:[],services:[],orders:[
 const toast=(msg,type='info')=>{
   const el=document.createElement('div');
   el.className='toast '+type;
-  el.innerHTML=`<span>${esc(msg)}</span><button onclick="this.parentElement.remove()">×</button>`;
+  const toast = (msg, type = 'info') => {
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  const span = document.createElement('span');
+  span.textContent = String(msg ?? '');
+  const btn = document.createElement('button');
+  btn.textContent = '×';
+  btn.onclick = () => el.remove();
+  el.append(span, btn);
+  toastWrap.appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+};
   toastWrap.appendChild(el);
   setTimeout(()=>el.remove(),4200);
 };
