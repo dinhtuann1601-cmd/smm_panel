@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hệ thống tăng tương tác</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #111827;
+      --muted: #94a3b8;
+      --text: #f8fafc;
+      --border: #1f2937;
+      --primary: #3b82f6;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 16px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+    }
+    .brand { font-weight: 700; font-size: 18px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .notice {
+      margin-top: 12px; padding: 12px 14px; border-radius: 10px;
+      border: 1px solid transparent; white-space: pre-line; font-size: 14px;
+    }
+    .notice.warn { background: rgba(245,158,11,.14); border-color: rgba(245,158,11,.4); color: #fde68a; }
+    .notice.info { background: rgba(59,130,246,.14); border-color: rgba(59,130,246,.4); color: #bfdbfe; }
+    .notice.ok { background: rgba(16,185,129,.14); border-color: rgba(16,185,129,.4); color: #a7f3d0; }
+    .notice.err { background: rgba(239,68,68,.14); border-color: rgba(239,68,68,.4); color: #fecaca; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .tab, button {
+      border: 1px solid var(--border); background: #1e293b; color: var(--text);
+      padding: 9px 13px; border-radius: 8px; cursor: pointer; font-size: 14px;
+    }
+    .tab.active, button.primary { background: var(--primary); border-color: var(--primary); font-weight: 600; }
+    button.ok { background: var(--ok); border-color: var(--ok); color: #052e16; font-weight: 600; }
+    button.err { background: var(--err); border-color: var(--err); font-weight: 600; }
+    .card {
+      margin-top: 14px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .stat { background: #0b1220; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .stat .k { color: var(--muted); font-size: 12px; }
+    .stat .v { font-size: 20px; font-weight: 700; margin-top: 4px; }
+    input, select, textarea {
+      width: 100%; background: #0b1220; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 11px; font-size: 14px;
+    }
+    textarea { min-height: 96px; font-family: ui-monospace, monospace; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    .field { margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; vertical-align: top; }
+    .table-wrap { overflow-x: auto; }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; right: 16px; bottom: 16px; z-index: 50;
+      background: #0b1220; border: 1px solid var(--primary); padding: 10px 14px;
+      border-radius: 10px; font-size: 14px; max-width: 340px;
+    }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #1e293b; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <div class="brand" id="appName">Hệ thống tăng tương tác</div>
+        <div id="userBar" style="color:var(--muted);font-size:13px;margin-top:2px;">Chưa đăng nhập</div>
+      </div>
+      <div class="row" id="authActions">
+        <input id="authEmail" type="email" placeholder="Email" style="width:180px" />
+        <input id="authPass" type="password" placeholder="Mật khẩu" style="width:140px" />
+        <button class="primary" id="btnLogin">Đăng nhập</button>
+        <button id="btnRegister">Đăng ký</button>
+      </div>
+      <div class="row hidden" id="userActions">
+        <button id="btnLogout">Đăng xuất</button>
+      </div>
+    </div>
+
+    <div id="noticeBanner" class="notice warn hidden"></div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="order">Đặt đơn</button>
+      <button class="tab" data-tab="orders">Lịch sử đơn</button>
+      <button class="tab" data-tab="deposit">Nạp tiền</button>
+      <button class="tab" data-tab="tickets">Ticket</button>
+      <button class="tab hidden" data-tab="admin" id="adminTabBtn">Admin</button>
+    </div>
+
+    <!-- TAB ĐẶT ĐƠN -->
+    <section class="card tab-panel" id="panel-order">
+      <h3>Tạo đơn mới</h3>
+      <div class="grid">
+        <div class="field">
+          <label>Danh mục</label>
+          <select id="categorySelect"></select>
+        </div>
+        <div class="field">
+          <label>Dịch vụ</label>
+          <select id="serviceSelect"></select>
+        </div>
+        <div class="field">
+          <label>Số lượng</label>
+          <input id="orderQty" type="number" min="1" placeholder="Ví dụ: 500" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Link công khai</label>
+        <input id="orderLink" type="url" placeholder="https://..." />
+      </div>
+      <div class="field">
+        <label>Ghi chú (tùy chọn)</label>
+        <input id="orderNote" type="text" placeholder="Mã khách / batch" />
+      </div>
+      <div class="row" style="justify-content:space-between;margin-top:8px;">
+        <div id="orderEstimate" style="color:var(--muted);font-size:14px;">Giá dự kiến: 0đ</div>
+        <button class="primary" id="btnCreateOrder">Đặt đơn</button>
+      </div>
+      <div id="serviceDesc" style="margin-top:10px;color:var(--muted);font-size:13px;"></div>
+    </section>
+
+    <!-- TAB LỊCH SỬ ĐƠN -->
+    <section class="card tab-panel hidden" id="panel-orders">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+        <h3 style="margin:0;">Lịch sử đơn hàng</h3>
+        <div class="row">
+          <input id="orderSearch" placeholder="Tìm ID / link / mã ext" style="width:190px" />
+          <select id="orderStatusFilter" style="width:140px">
+            <option value="">Tất cả</option>
+            <option value="pending">pending</option>
+            <option value="processing">processing</option>
+            <option value="completed">completed</option>
+            <option value="partial">partial</option>
+            <option value="canceled">canceled</option>
+            <option value="refunded">refunded</option>
+          </select>
+          <button id="btnReloadOrders">Tải lại</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Dịch vụ</th><th>Link</th><th>SL</th><th>Phí</th><th>Trạng thái</th><th>Ext</th></tr>
+          </thead>
+          <tbody id="ordersTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB NẠP TIỀN -->
+    <section class="card tab-panel hidden" id="panel-deposit">
+      <h3>Nạp tiền &amp; Lịch sử số dư</h3>
+      <div id="bankBox" class="notice info" style="margin-bottom:12px;">Đang tải thông tin ngân hàng...</div>
+      <div class="row" style="margin-bottom:12px;">
+        <input id="depositAmount" type="number" min="10000" step="1000" placeholder="Số tiền (tối thiểu 10.000đ)" style="max-width:260px" />
+        <button class="primary" id="btnCreateDeposit">Tạo mã nạp</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Mã nạp</th><th>Số tiền</th><th>Cổng</th><th>Trạng thái</th><th>Thời gian</th></tr></thead>
+          <tbody id="depositsTbody"></tbody>
+        </table>
+      </div>
+      <h4 style="margin-top:18px;">Biến động số dư</h4>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Biến động</th><th>Sau GD</th><th>Lý do</th><th>Thời gian</th></tr></thead>
+          <tbody id="logsTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB TICKET -->
+    <section class="card tab-panel hidden" id="panel-tickets">
+      <h3>Hỗ trợ (Ticket)</h3>
+      <div class="grid">
+        <div class="field"><label>Tiêu đề</label><input id="ticketSubject" placeholder="Cần hỗ trợ đơn #..." /></div>
+        <div class="field"><label>Mã đơn (tùy chọn)</label><input id="ticketOrderId" type="number" placeholder="ID đơn" /></div>
+      </div>
+      <div class="field"><label>Nội dung</label><textarea id="ticketBody" placeholder="Mô tả vấn đề..."></textarea></div>
+      <button class="primary" id="btnCreateTicket">Gửi ticket</button>
+      <div class="grid" style="margin-top:14px;">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Tiêu đề</th><th>Trạng thái</th><th>Xem</th></tr></thead>
+            <tbody id="ticketsTbody"></tbody>
+          </table>
+        </div>
+        <div class="stat">
+          <div id="ticketThreadTitle" style="font-weight:700;margin-bottom:8px;">Chọn 1 ticket để xem</div>
+          <div id="ticketMessages" style="max-height:240px;overflow:auto;font-size:13px;"></div>
+          <div class="row" style="margin-top:8px;">
+            <input id="ticketReplyInput" placeholder="Nhập phản hồi..." />
+            <button id="btnSendReply">Gửi</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB ADMIN -->
+    <section class="card tab-panel hidden" id="panel-admin">
+      <h3>Quản trị hệ thống</h3>
+      <div class="grid" id="adminStats"></div>
+
+      <div class="tabs" style="margin-top:14px;">
+        <button class="tab active" data-atab="settings">Cấu hình &amp; Thông báo</button>
+        <button class="tab" data-atab="services">Dịch vụ &amp; Sync</button>
+        <button class="tab" data-atab="deposits">Duyệt nạp</button>
+        <button class="tab" data-atab="orders">Đơn hàng</button>
+        <button class="tab" data-atab="users">Users</button>
+        <button class="tab" data-atab="tickets">Ticket</button>
+      </div>
+
+      <div class="card atab-panel" id="apanel-settings">
+        <div class="grid">
+          <div class="field"><label>Bật thông báo (1/0)</label><input id="cfgNoticeEnabled" /></div>
+          <div class="field"><label>Loại (warn/info/ok/err)</label><input id="cfgNoticeType" /></div>
+          <div class="field"><label>Markup % mặc định</label><input id="cfgMarkupPct" /></div>
+          <div class="field"><label>Provider API URL</label><input id="cfgProviderUrl" /></div>
+        </div>
+        <div class="field"><label>Nội dung thông báo</label><textarea id="cfgNoticeText"></textarea></div>
+        <div class="field"><label>Bank Info (JSON)</label><textarea id="cfgBankInfo"></textarea></div>
+        <button class="ok" id="btnSaveSettings">Lưu cấu hình</button>
+      </div>
+
+      <div class="card atab-panel hidden" id="apanel-services">
+        <div class="row" style="margin-bottom:10px;">
+          <button class="primary" id="btnSyncProvider">Sync tự động từ Provider</button>
+          <button class="ok" id="btnUpsertJson">Import JSON dịch vụ</button>
+        </div>
+        <div class="field">
+          <label>JSON dịch vụ (mảng object)</label>
+          <textarea id="serviceJsonInput">[{"provider_service_id":"901","name":"Test","category":"TikTok","rate_per_1k":20,"min_qty":50,"max_qty":50000}]</textarea>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Ext</th><th>Danh mục</th><th>Tên</th><th>Giá/1k</th><th>Min/Max</th><th>Bật</th></tr></thead>
+            <tbody id="adminServicesTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card atab-panel hidden" id="apanel-deposits">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Email</th><th>Mã</th><th>Số tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+            <tbody id="adminDepositsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card atab-panel hidden" id="apanel-orders">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Email</th><th>Dịch vụ</th><th>Link</th><th>Phí</th><th>Trạng thái</th><th>Hoàn (đ)</th><th>Lưu</th></tr></thead>
+            <tbody id="adminOrdersTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card atab-panel hidden" id="apanel-users">
+        <div class="row" style="margin-bottom:10px;">
+          <input id="adminUserSearch" placeholder="Tìm email..." style="max-width:240px" />
+          <button id="btnSearchUsers">Tìm</button>
+        </div>
+        <div class="row" style="margin-bottom:10px;">
+          <input id="adjUserId" type="number" placeholder="User ID" style="max-width:120px" />
+          <input id="adjDelta" type="number" placeholder="+/- VND" style="max-width:140px" />
+          <input id="adjReason" placeholder="Lý do" style="max-width:220px" />
+          <button class="primary" id="btnAdjustBalance">Cộng/Trừ số dư</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Email</th><th>Role</th><th>Số dư</th><th>Trạng thái</th><th>Khóa/Mở</th></tr></thead>
+            <tbody id="adminUsersTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card atab-panel hidden" id="apanel-tickets">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Email</th><th>Tiêu đề</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+            <tbody id="adminTicketsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
